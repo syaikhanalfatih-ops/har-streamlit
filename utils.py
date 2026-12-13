@@ -2,6 +2,7 @@
 Fungsi bersama untuk website Klasifikasi Aktivitas Manusia UCI HAR (Streamlit).
 Berisi: tema, pemuatan data HAR, definisi model, evaluasi, dan cache hasil pelatihan.
 """
+import io
 import os
 import time
 import warnings
@@ -189,6 +190,143 @@ def daftar_fitur():
     return list(X.columns)
 
 
+def _rapikan_nama_kolom(kolom):
+    return [str(k).replace("\ufeff", "").strip() for k in kolom]
+
+
+def _semua_angka(nilai):
+    try:
+        for v in nilai:
+            float(v)
+    except (TypeError, ValueError):
+        return False
+    return bool(nilai)
+
+
+def baca_csv_fitur(data, fitur):
+    """Baca CSV/TXT unggahan dan pastikan seluruh fitur sensor tersedia.
+
+    Mendukung pemisah koma, titik koma, tab, maupun spasi (file UCI asli),
+    file tanpa header (561 kolom), serta angka desimal berkoma.
+    """
+    if not data or not data.strip():
+        raise ValueError("File kosong atau tidak terbaca.")
+
+    teks = None
+    for enc in ("utf-8-sig", "latin-1"):
+        try:
+            teks = data.decode(enc)
+            break
+        except UnicodeDecodeError:
+            continue
+    if teks is None:
+        raise ValueError("Encoding file tidak dikenali. Simpan ulang sebagai CSV UTF-8.")
+
+    baris = [b for b in teks.splitlines() if b.strip()]
+    if not baris:
+        raise ValueError("File tidak berisi baris data.")
+
+    himpunan_fitur = set(fitur)
+    kandidat = [",", ";", "\t", r"\s+"]
+    pemisah, skor_terbaik = ",", -1
+    for sep in kandidat:
+        try:
+            potongan = pd.read_csv(
+                io.StringIO("\n".join(baris[:3])),
+                sep=sep,
+                header=None,
+                nrows=1,
+                dtype=str,
+                engine="python" if sep == r"\s+" else "c",
+            )
+        except Exception:
+            continue
+        if potongan.empty:
+            continue
+        nilai = [str(v).strip() for v in potongan.iloc[0].tolist()]
+        skor = 0
+        if himpunan_fitur.issubset(nilai):
+            skor += 1000
+        if abs(len(nilai) - len(fitur)) <= 2:
+            skor += 100
+        if len(nilai) > 1:
+            skor += 1
+        if skor > skor_terbaik:
+            pemisah, skor_terbaik = sep, skor
+
+    try:
+        kepala = pd.read_csv(
+            io.StringIO(baris[0]),
+            sep=pemisah,
+            header=None,
+            nrows=1,
+            dtype=str,
+            engine="python" if pemisah == r"\s+" else "c",
+        )
+    except Exception as exc:
+        raise ValueError(f"Baris pertama tidak dapat dibaca: {exc}") from exc
+
+    nilai_kepala = _rapikan_nama_kolom(kepala.iloc[0].tolist())
+    if nilai_kepala == [str(i) for i in range(len(nilai_kepala))]:
+        ada_header = True
+    elif len(nilai_kepala) == len(fitur) and _semua_angka(nilai_kepala):
+        ada_header = False
+    else:
+        ada_header = True
+
+    try:
+        df = pd.read_csv(
+            io.StringIO(teks),
+            sep=pemisah,
+            header=0 if ada_header else None,
+            engine="python" if pemisah == r"\s+" else "c",
+        )
+    except Exception as exc:
+        raise ValueError(f"File tidak dapat dibaca sebagai CSV/TXT: {exc}") from exc
+
+    df.columns = _rapikan_nama_kolom(df.columns)
+    if df.empty:
+        raise ValueError("File tidak memiliki baris data.")
+
+    if not himpunan_fitur.issubset(df.columns):
+        if df.shape[1] == len(fitur):
+            # File fitur UCI tanpa header, nama kolom duplikat, atau header 0..560.
+            df.columns = fitur
+        else:
+            hilang = [k for k in fitur if k not in df.columns]
+            contoh = ", ".join(hilang[:5])
+            raise ValueError(
+                f"File memiliki {df.shape[1]} kolom, sedangkan model membutuhkan "
+                f"{len(fitur)} fitur sensor. {len(hilang)} kolom tidak ditemukan, "
+                f"misalnya: {contoh}. Gunakan tombol contoh CSV untuk melihat format yang benar."
+            )
+
+    for kol in fitur:
+        seri = df[kol]
+        if not pd.api.types.is_numeric_dtype(seri):
+            seri = seri.astype(str).str.strip().str.replace(",", ".", regex=False)
+        df[kol] = pd.to_numeric(seri, errors="coerce")
+
+    if int(df[fitur].notna().sum().sum()) == 0:
+        raise ValueError(
+            "Tidak ada nilai numerik pada kolom fitur. Pastikan file berisi 561 fitur sensor UCI HAR."
+        )
+    return df
+
+
+@st.cache_data
+def contoh_csv_prediksi():
+    """CSV contoh 60 baris (10 per aktivitas) untuk halaman prediksi massal."""
+    df = muat_data()
+    fitur = [k for k in df.columns if k not in ("subject", "Activity")]
+    bagian = [
+        g.sample(n=min(10, len(g)), random_state=RANDOM_STATE)
+        for _, g in df.groupby("Activity", sort=True)
+    ]
+    contoh = pd.concat(bagian, ignore_index=True)[fitur]
+    return contoh.to_csv(index=False).encode("utf-8-sig")
+
+
 def _pipe(model, scale=True):
     langkah = [("imputer", SimpleImputer(strategy="median"))]
     if scale:
@@ -372,6 +510,16 @@ def model_prediksi():
 
 def pca_pipeline(n):
     return Pipeline([("scaler", StandardScaler()), ("pca", PCA(n_components=n, random_state=RANDOM_STATE))])
+
+
+@st.cache_resource(show_spinner="Menghitung PCA seluruh fitur...")
+def pca_penuh():
+    """Latih PCA dengan seluruh komponen sekali, lalu pakai ulang untuk slider."""
+    X, _ = siapkan_xy()
+    pipe = pca_pipeline(X.shape[1])
+    Z = pipe.fit_transform(X)
+    rasio = pipe.named_steps["pca"].explained_variance_ratio_
+    return Z.astype(np.float32), np.cumsum(rasio)
 
 
 def ringkas_kualitas_data():
