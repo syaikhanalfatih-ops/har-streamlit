@@ -55,10 +55,42 @@ if berkas is not None:
         st.bar_chart(hasil_df["Prediksi_Kategori"].value_counts())
 
         st.subheader("Contoh Hasil")
-        st.dataframe(
-            hasil_df[["Prediksi_Kategori", "Prediksi_Kelas"]].head(50),
-            width="stretch",
+        mode_pratinjau = st.selectbox(
+            "Tampilkan:",
+            [
+                "Sampel campuran (25 Dinamis + 25 Statis)",
+                "50 baris pertama",
+                "Hanya Dinamis",
+                "Hanya Statis",
+            ],
+            key="massal_preview",
         )
+        if mode_pratinjau.startswith("Sampel"):
+            dinamis = hasil_df[hasil_df["Prediksi_Kelas"] == 1]
+            statis = hasil_df[hasil_df["Prediksi_Kelas"] == 0]
+            contoh = pd.concat([
+                dinamis.sample(n=min(25, len(dinamis)), random_state=42),
+                statis.sample(n=min(25, len(statis)), random_state=42),
+            ]).sort_index()
+        elif mode_pratinjau == "Hanya Dinamis":
+            contoh = hasil_df[hasil_df["Prediksi_Kelas"] == 1].head(50)
+        elif mode_pratinjau == "Hanya Statis":
+            contoh = hasil_df[hasil_df["Prediksi_Kelas"] == 0].head(50)
+        else:
+            contoh = hasil_df.head(50)
+
+        tampil = contoh.copy()
+        if "Activity" in tampil.columns:
+            tampil = tampil.rename(columns={"Activity": "Aktivitas Asli"})
+        kolom_tampil = [
+            k for k in ["Aktivitas Asli", "Prediksi_Kategori", "Prediksi_Kelas"] if k in tampil.columns
+        ]
+        st.dataframe(tampil[kolom_tampil], width="stretch")
+        st.caption(
+            f"Menampilkan {len(contoh):,} baris. "
+            f"Seluruh {len(hasil_df):,} hasil ada di file unduhan.".replace(",", ".")
+        )
+
         st.download_button(
             "Unduh Hasil Prediksi (CSV)",
             data=hasil_df.to_csv(index=False).encode("utf-8-sig"),
