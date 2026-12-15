@@ -4,11 +4,18 @@ Jalankan:  streamlit run app.py      lalu buka  http://localhost:8501
 """
 import streamlit as st
 
-st.set_page_config(page_title="Klasifikasi Aktivitas UCI HAR", page_icon=":running:", layout="wide")
+from utils import NAMA_KELOMPOK, kartu_kelompok, pasang_tema
 
-from utils import pasang_tema  # noqa: E402
+st.set_page_config(
+    page_title=f"{NAMA_KELOMPOK} - Klasifikasi Aktivitas UCI HAR",
+    page_icon=":running:",
+    layout="wide",
+)
 
 pasang_tema()
+
+with st.sidebar:
+    kartu_kelompok(ringkas=True)
 
 halaman = {
     "Pengantar": [

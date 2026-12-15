@@ -55,6 +55,14 @@ WARNA_STATIS = "#e63946"
 WARNA_AKSEN = "#2563eb"
 WARNA_NETRAL = "#6c757d"
 
+NAMA_KELOMPOK = "Kelompok 4"
+KELAS = "04TPLP014"
+ANGGOTA = [
+    ("Muhammad Syaikhan Alfatih", "241011400574"),
+    ("Abdul Yazid", "241011403322"),
+    ("Daniel Prima Saputra", "241011401814"),
+]
+
 
 def pasang_tema():
     st.markdown(
@@ -82,6 +90,19 @@ def pasang_tema():
         }}
         .hero h1 {{ color: white; margin: 0 0 .3rem 0; }}
         .hero p  {{ color: rgba(255,255,255,.94); margin: 0; font-size: 1.05rem; }}
+        .kartu-kelompok {{
+            border-radius: 10px; padding: 0.75rem 0.9rem; margin: 0 0 1rem 0;
+            border: 1px solid rgba(128,128,128,0.25); border-left: 5px solid {WARNA_AKSEN};
+            background: rgba(37,99,235,0.07); font-size: 0.82rem; line-height: 1.5;
+        }}
+        .kartu-kelompok .kk-badge {{
+            font-size: 0.72rem; font-weight: 700; letter-spacing: 1.2px;
+            color: {WARNA_AKSEN}; margin-bottom: 0.45rem;
+        }}
+        .kartu-kelompok .kk-nim {{ color: {WARNA_NETRAL}; font-size: 0.75rem; }}
+        .kartu-kelompok .kk-kelas {{
+            margin-top: 0.5rem; font-size: 0.75rem; color: {WARNA_NETRAL};
+        }}
         </style>
         """,
         unsafe_allow_html=True,
@@ -90,6 +111,23 @@ def pasang_tema():
 
 def hero(judul, subjudul):
     st.markdown(f'<div class="hero"><h1>{judul}</h1><p>{subjudul}</p></div>', unsafe_allow_html=True)
+
+
+def kartu_kelompok(ringkas=False):
+    """Kartu identitas kelompok: nama kelompok, anggota + NIM, dan kelas."""
+    label = NAMA_KELOMPOK.upper() if ringkas else f"DISUSUN OLEH &middot; {NAMA_KELOMPOK.upper()}"
+    anggota = "<br>".join(
+        f"{nama} <span class='kk-nim'>({nim})</span>" for nama, nim in ANGGOTA
+    )
+    st.markdown(
+        f'<div class="kartu-kelompok">'
+        f'<div class="kk-badge">{label}</div>'
+        f'<div class="kk-anggota">{anggota}</div>'
+        f'<div class="kk-kelas">Kelas {KELAS}</div>'
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+
 
 
 def kotak(isi, jenis="info", tag=None):

@@ -5,6 +5,16 @@
 Aplikasi Streamlit multi-halaman untuk klasifikasi **biner** aktivitas manusia
 (dinamis vs statis) dari dataset **UCI Human Activity Recognition Using Smartphones**.
 
+## Tim Penyusun
+
+**Kelompok 4 — Kelas 04TPLP014**
+
+| Nama | NIM |
+|---|---|
+| Muhammad Syaikhan Alfatih | 241011400574 |
+| Abdul Yazid | 241011403322 |
+| Daniel Prima Saputra | 241011401814 |
+
 ## Demo
 
 - Streamlit Community Cloud: `https://har-streamlit.streamlit.app` *(isi setelah deploy)*

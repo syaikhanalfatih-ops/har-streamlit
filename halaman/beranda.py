@@ -1,10 +1,21 @@
 import streamlit as st
-from utils import AKTIVITAS_DINAMIS, AKTIVITAS_STATIS, fmt, hero, kotak, muat_data, ringkas_kualitas_data
+from utils import (
+    AKTIVITAS_DINAMIS,
+    AKTIVITAS_STATIS,
+    fmt,
+    hero,
+    kartu_kelompok,
+    kotak,
+    muat_data,
+    ringkas_kualitas_data,
+)
 
 hero(
     "Klasifikasi Aktivitas Manusia (UCI HAR)",
     "Aplikasi Streamlit berbasis dataset Human Activity Recognition Using Smartphones (akselerometer & giroskop).",
 )
+
+kartu_kelompok()
 
 df = muat_data()
 rk = ringkas_kualitas_data()
